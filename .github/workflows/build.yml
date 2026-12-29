@@ -13,7 +13,7 @@ jobs:
         with: { gradle-version: '8.7' }
       - run: gradle assembleDebug
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk FluidView.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk LatheBrowser.apk
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
