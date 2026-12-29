@@ -1,5 +1,7 @@
 name: apk
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,12 +12,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with: { name: FluidView, path: app/build/outputs/apk/debug/app-debug.apk }
-      - name: Send APK to Telegram
-        uses: appleboy/telegram-action@master
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk FluidView.apk
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
         with:
-          to: ${{ secrets.TELEGRAM_TO }}
-          token: ${{ secrets.TELEGRAM_TOKEN }}
-          message: "FluidView APK готов!"
-          document: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: latest
+          name: FluidView Latest Build
+          files: FluidView.apk
