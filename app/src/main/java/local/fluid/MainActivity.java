@@ -67,11 +67,11 @@ public class MainActivity extends Activity {
         return w;
     }
     private void applyScale(WebView w, int scalePercent) {
-        float z = scalePercent / 100f;
         String js = "(function(){" +
-            "var m = document.querySelector('meta[name=viewport]');" +
-            "if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }" +
-            "m.content = 'width=device-width, initial-scale=' + " + z + " + ', minimum-scale=' + " + z + " + ', maximum-scale=' + " + z + " + ', user-scalable=no';" +
+            "var p = " + scalePercent + ";" +
+            "document.documentElement.style.fontSize = p + '%';" +
+            "document.body.style.zoom = '';" +
+            "window.dispatchEvent(new Event('resize'));" +
         "})();";
         w.evaluateJavascript(js, null);
     }
