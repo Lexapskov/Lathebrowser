@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
         cur = prefs.getInt("cur", 0);
         FrameLayout root = new FrameLayout(this);
         for (int i = 0; i < 2; i++) {
-            web[i] = makeWeb();
+            web[i] = makeWeb(i);
             root.addView(web[i]);
         }
         btn = new Button(this);
@@ -37,12 +37,24 @@ public class MainActivity extends Activity {
         show(cur);
     }
 
-    private WebView makeWeb() {
+    private WebView makeWeb(final int index) {
         WebView w = new WebView(this);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        w.setWebViewClient(new WebViewClient());
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+
+        int scale = prefs.getInt("scale" + index, 100);
+        applyScale(w, scale);
+
+        w.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                applyScale(view, prefs.getInt("scale" + index, 100));
+            }
+        });
         w.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
@@ -55,6 +67,11 @@ public class MainActivity extends Activity {
             }
         });
         return w;
+    }
+
+    private void applyScale(WebView w, int scalePercent) {
+        w.getSettings().setTextZoom(scalePercent);
+        w.evaluateJavascript("document.body.style.zoom = '" + scalePercent + "%';", null);
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -99,10 +116,62 @@ public class MainActivity extends Activity {
     }
 
     private void menu() {
+        int currentScale = prefs.getInt("scale" + cur, 100);
         new AlertDialog.Builder(this)
-            .setItems(new String[]{"Обновить", "Изменить адрес"}, (d, which) -> {
-                if (which == 0) web[cur].reload(); else askUrl();
+            .setItems(new String[]{"Обновить", "Изменить адрес", "Масштаб (" + currentScale + "%)"}, (d, which) -> {
+                if (which == 0) web[cur].reload();
+                else if (which == 1) askUrl();
+                else askScale();
             })
+            .setOnDismissListener(d -> fullscreen())
+            .show();
+    }
+
+    private void askScale() {
+        final int tab = cur;
+        final int initialScale = prefs.getInt("scale" + tab, 100);
+
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad, pad, pad);
+
+        final TextView label = new TextView(this);
+        label.setText("Масштаб: " + initialScale + "%");
+        label.setTextSize(18);
+        label.setGravity(Gravity.CENTER_HORIZONTAL);
+        layout.addView(label);
+
+        final SeekBar seekBar = new SeekBar(this);
+        // Диапазон от 50% до 150% с шагом 5% (0..20 -> 50..150)
+        seekBar.setMax(20);
+        seekBar.setProgress(Math.max(0, Math.min(20, (initialScale - 50) / 5)));
+        seekBar.setPadding(0, pad, 0, 0);
+        layout.addView(seekBar);
+
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                int scale = 50 + progress * 5;
+                label.setText("Масштаб: " + scale + "%");
+                applyScale(web[tab], scale);
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
+
+        new AlertDialog.Builder(this)
+            .setTitle("Масштаб вкладки " + (tab + 1))
+            .setView(layout)
+            .setPositiveButton("OK", (d, which) -> {
+                int scale = 50 + seekBar.getProgress() * 5;
+                prefs.edit().putInt("scale" + tab, scale).apply();
+                applyScale(web[tab], scale);
+            })
+            .setNeutralButton("100%", (d, which) -> {
+                prefs.edit().putInt("scale" + tab, 100).apply();
+                applyScale(web[tab], 100);
+            })
+            .setNegativeButton("Отмена", (d, which) -> applyScale(web[tab], initialScale))
             .setOnDismissListener(d -> fullscreen())
             .show();
     }
@@ -137,6 +206,7 @@ public class MainActivity extends Activity {
         } else {
             getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
